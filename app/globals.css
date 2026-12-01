@@ -894,6 +894,36 @@ a.escala-hoje {
   background: rgba(255, 255, 255, 0.04);
 }
 
+.escala-linha.is-externo > .escala-nome,
+.escala-linha.is-externo > .escala-celula:not(.is-folga):not(.is-selected) {
+  background: rgba(221, 212, 255, 0.07);
+}
+
+.escala-linha.is-externo > .escala-celula.is-folga:not(.is-selected) {
+  background: rgba(255, 74, 210, 0.12);
+}
+
+.escala-linha.is-externo-inicio > .escala-nome,
+.escala-linha.is-externo-inicio > .escala-celula {
+  border-top: 1px solid rgba(221, 212, 255, 0.45);
+}
+
+.escala-linha.is-externo > .escala-celula:hover:not(.is-selected) {
+  background: rgba(221, 212, 255, 0.14);
+}
+
+.escala-linha.is-externo > .escala-celula.is-folga:hover:not(.is-selected) {
+  background: rgba(255, 74, 210, 0.18);
+}
+
+.escala-celula.is-bloqueada {
+  cursor: default;
+}
+
+.escala-celula.is-bloqueada:hover {
+  background: rgba(221, 212, 255, 0.1);
+}
+
 .escala-vazio {
   grid-column: 1 / -1;
   margin: 0;

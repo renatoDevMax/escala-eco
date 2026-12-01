@@ -41,6 +41,7 @@ async function Formulario() {
           funcao: colaborador.funcao,
         }))}
         marcas={marcas}
+        diasPrioridade={config.diasPrioridade}
       />
     </>
   );

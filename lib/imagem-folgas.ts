@@ -20,6 +20,8 @@ export async function baixarQuadroSemana(input: {
   folgas: Record<string, DiaUtil | null>;
   passo: number;
   tamanho: number;
+  passoExterno: number;
+  tamanhoExterno: number;
 }) {
   await document.fonts.ready;
   const periodo = rotuloSemana(input.semana);
@@ -44,6 +46,8 @@ function desenharQuadro(input: {
   folgas: Record<string, DiaUtil | null>;
   passo: number;
   tamanho: number;
+  passoExterno: number;
+  tamanhoExterno: number;
   periodo: string;
 }) {
   const nomeLargura = 280;
@@ -63,7 +67,7 @@ function desenharQuadro(input: {
   ctx.fillText("Quadro de folgas", margem, margem + 38);
   ctx.fillStyle = "#8d88a6";
   ctx.font = "600 18px Outfit, sans-serif";
-  const ciclo = input.tamanho > 0 ? ` · Semana ${input.passo} de ${input.tamanho}` : "";
+  const ciclo = legendaCiclo(input);
   ctx.fillText(`${input.periodo}${ciclo}`, margem, margem + 72);
 
   const topo = margem + titulo;
@@ -81,7 +85,13 @@ function desenharQuadro(input: {
 
   input.colaboradores.forEach((pessoa, indice) => {
     const y = topo + cabecalho + indice * linha;
-    if (indice % 2 === 0) faixa(ctx, margem, y, largura - margem * 2, linha, "rgba(255,255,255,0.025)");
+    const externo = pessoa.funcao === "Motorista";
+    if (externo) faixa(ctx, margem, y, largura - margem * 2, linha, "rgba(221,212,255,0.09)");
+    else if (indice % 2 === 0) faixa(ctx, margem, y, largura - margem * 2, linha, "rgba(255,255,255,0.025)");
+    if (externo && input.colaboradores[indice - 1]?.funcao !== "Motorista") {
+      ctx.fillStyle = "rgba(221,212,255,0.55)";
+      ctx.fillRect(margem, y, largura - margem * 2, 2);
+    }
     ctx.textAlign = "left";
     ctx.fillStyle = "#f7f4ff";
     ctx.font = "650 18px Syne, Outfit, sans-serif";
@@ -145,6 +155,15 @@ function desenharLista(input: { colaborador: Pessoa; origem: string; tamanho: nu
   }
 
   return canvas;
+}
+
+function legendaCiclo(input: { passo: number; tamanho: number; passoExterno: number; tamanhoExterno: number }) {
+  if (input.tamanho > 0 && input.tamanhoExterno > 0) {
+    return ` · Interno ${input.passo} de ${input.tamanho} · Externo ${input.passoExterno} de ${input.tamanhoExterno}`;
+  }
+  if (input.tamanho > 0) return ` · Semana ${input.passo} de ${input.tamanho}`;
+  if (input.tamanhoExterno > 0) return ` · Externo ${input.passoExterno} de ${input.tamanhoExterno}`;
+  return "";
 }
 
 function textoDaFolga(dia: DiaUtil | undefined) {

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { recalcularPelasFolgas } from "@/app/configuracao/actions";
-import type { Funcao } from "@/lib/colaborador";
+import { ordenarNaEscala, type Funcao } from "@/lib/colaborador";
 import { DIAS, type DiaSemana } from "@/lib/configuracao";
 import { isDiaUtil, type DiaUtil } from "@/lib/folgas";
 
@@ -20,10 +20,15 @@ const siglas: Record<DiaSemana, string> = {
 export function FolgasSemana1({
   colaboradores,
   marcas,
+  diasPrioridade,
 }: {
   colaboradores: { id: string; nome: string; funcao: Funcao }[];
   marcas: { colaboradorId: string; dia: DiaUtil }[];
+  diasPrioridade: DiaSemana[];
 }) {
+  const equipe = ordenarNaEscala(colaboradores);
+  const inicioExterno = equipe.findIndex((pessoa) => pessoa.funcao === "Motorista");
+  const prioridade = new Set(diasPrioridade.filter(isDiaUtil));
   const router = useRouter();
   const [folgas, setFolgas] = useState<Record<string, DiaUtil>>(() =>
     Object.fromEntries(marcas.map((marca) => [marca.colaboradorId, marca.dia])),
@@ -62,7 +67,7 @@ export function FolgasSemana1({
     <section className="stage config-folgas">
       <h2>Folgas da semana 1</h2>
       <p className="field-hint">
-        Tudo começa em Trabalho. Clique numa célula para marcar a folga dessa pessoa na primeira semana da sequência. Domingo continua folga de todo mundo.
+        Tudo começa em Trabalho. Clique numa célula para marcar a folga da primeira semana. Motoristas só podem ser marcados nos dias de prioridade. Domingo continua folga de todo mundo.
       </p>
 
       <div className="escala-scroll">
@@ -74,11 +79,11 @@ export function FolgasSemana1({
             </div>
           ))}
 
-          {colaboradores.length === 0 ? (
+          {equipe.length === 0 ? (
             <p className="escala-vazio">Nenhum colaborador cadastrado.</p>
           ) : (
-            colaboradores.map((colaborador) => (
-              <div className="escala-linha" key={colaborador.id}>
+            equipe.map((colaborador, indice) => (
+              <div className={classeDaLinha(colaborador.funcao, indice === inicioExterno)} key={colaborador.id}>
                 <div className="escala-nome" role="rowheader">
                   <span>{colaborador.nome}</span>
                   <span className={`role role-${colaborador.funcao.toLowerCase()}`}>{colaborador.funcao}</span>
@@ -93,6 +98,13 @@ export function FolgasSemana1({
                   }
 
                   const marcada = folgas[colaborador.id] === dia;
+                  if (colaborador.funcao === "Motorista" && isDiaUtil(dia) && !prioridade.has(dia) && !marcada) {
+                    return (
+                      <div key={dia} className="escala-celula is-bloqueada" aria-label={`${colaborador.nome}, ${dia.toLowerCase()}, trabalha`}>
+                        <span className="escala-marca is-trabalho">Trabalho</span>
+                      </div>
+                    );
+                  }
                   return (
                     <button
                       key={dia}
@@ -121,10 +133,15 @@ export function FolgasSemana1({
       ) : null}
 
       <div className="config-save">
-        <button className="btn btn-primary" type="button" disabled={pending || colaboradores.length === 0} onClick={recalcular}>
+        <button className="btn btn-primary" type="button" disabled={pending || equipe.length === 0} onClick={recalcular}>
           {pending ? "Recalculando…" : "Recalcular"}
         </button>
       </div>
     </section>
   );
+}
+
+function classeDaLinha(funcao: Funcao, inicioExterno: boolean) {
+  if (funcao !== "Motorista") return "escala-linha";
+  return inicioExterno ? "escala-linha is-externo is-externo-inicio" : "escala-linha is-externo";
 }

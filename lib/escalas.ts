@@ -3,7 +3,7 @@ import type { Funcao } from "@/lib/colaborador";
 import { obterFolgasSemana1, salvarFolgasSemana1, type FolgaSemana1 } from "@/lib/configuracoes";
 import { isDiaUtil, type DiaUtil, type PessoaEscala, type ResultadoFolgas } from "@/lib/folgas";
 import { getDb } from "@/lib/mongodb";
-import { montarCiclo } from "@/lib/sequencia";
+import { montarRotinas } from "@/lib/sequencia";
 import { deslocarInicio, diferencaEmSemanas } from "@/lib/semana";
 
 const HORIZONTE = 104;
@@ -26,6 +26,7 @@ type SequenciaDoc = {
   assinatura: string;
   variante: number;
   tamanho: number;
+  tamanhoExterno?: number;
   folgas: Record<string, DiaUtil[]>;
   avisos: string[];
 };
@@ -35,7 +36,16 @@ export async function garantirSequencia(input: {
   hojeInicio: string;
   pessoas: PessoaEscala[];
   configuracao: Configuracao;
-}): Promise<{ inicio: string; origem: string; passo: number; tamanho: number; resultado: ResultadoFolgas; linhas: Record<string, DiaUtil[]> }> {
+}): Promise<{
+  inicio: string;
+  origem: string;
+  passo: number;
+  tamanho: number;
+  passoExterno: number;
+  tamanhoExterno: number;
+  resultado: ResultadoFolgas;
+  linhas: Record<string, DiaUtil[]>;
+}> {
   const db = await getDb();
   const escalas = db.collection<EscalaDoc>("escalas");
   const sequencias = db.collection<SequenciaDoc>("sequencia");
@@ -61,6 +71,8 @@ export async function garantirSequencia(input: {
       origem: vigente.inicio,
       passo: 0,
       tamanho: vigente.tamanho,
+      passoExterno: 0,
+      tamanhoExterno: vigente.tamanhoExterno ?? 0,
       resultado: salva ? ler(salva, input.pessoas) : { folgas: {}, avisos: [] },
       linhas: linhasDoCiclo(vigente, input.pessoas),
     };
@@ -68,10 +80,23 @@ export async function garantirSequencia(input: {
 
   const resultado = aplicarCiclo(vigente, alvo, input.pessoas, assinaturaAtual);
   await escalas.replaceOne({ _id: alvo }, docDaSemana(alvo, input.pessoas, input.configuracao, resultado), { upsert: true });
-  const tamanho = Math.max(vigente.tamanho, 1);
-  const passo = ((diferencaEmSemanas(vigente.inicio, alvo) % tamanho) + tamanho) % tamanho;
+  const diff = diferencaEmSemanas(vigente.inicio, alvo);
 
-  return { inicio: alvo, origem: vigente.inicio, passo: passo + 1, tamanho: vigente.tamanho, resultado, linhas: linhasDoCiclo(vigente, input.pessoas) };
+  return {
+    inicio: alvo,
+    origem: vigente.inicio,
+    passo: passoDa(diff, vigente.tamanho),
+    tamanho: vigente.tamanho,
+    passoExterno: passoDa(diff, vigente.tamanhoExterno ?? 0),
+    tamanhoExterno: vigente.tamanhoExterno ?? 0,
+    resultado,
+    linhas: linhasDoCiclo(vigente, input.pessoas),
+  };
+}
+
+function passoDa(diff: number, tamanho: number) {
+  if (tamanho < 1) return 0;
+  return ((diff % tamanho) + tamanho) % tamanho + 1;
 }
 
 function linhasDoCiclo(sequencia: SequenciaDoc, pessoas: PessoaEscala[]) {
@@ -102,15 +127,15 @@ export async function recalcularSequenciaNoBanco(input: {
 
   for (let indice = 0; indice < 24; indice += 1) {
     const variante = partida + indice;
-    const ciclo = montarCiclo({
+    const ciclo = montarRotinas({
       pessoas: input.pessoas,
       diasPrioridade: input.configuracao.diasPrioridade,
       minimos: input.configuracao,
       variante,
       fixas,
     });
-    if (ciclo.tamanho < 1) {
-      aviso = ciclo.avisos.at(-1) ?? aviso;
+    if (!ciclo.ok) {
+      aviso = ciclo.erro ?? ciclo.avisos.at(-1) ?? aviso;
       continue;
     }
     if (impressao(ciclo.folgas) !== anterior) {
@@ -129,19 +154,17 @@ export async function recalcularSequenciaNoBanco(input: {
 }
 
 function aplicarCiclo(sequencia: SequenciaDoc, alvo: string, pessoas: PessoaEscala[], assinaturaAtual: string): ResultadoFolgas {
-  const tamanho = sequencia.tamanho;
   const folgas: ResultadoFolgas["folgas"] = {};
+  const diff = diferencaEmSemanas(sequencia.inicio, alvo);
 
-  if (tamanho < 1) {
-    for (const pessoa of pessoas) folgas[pessoa.id] = null;
-    return { folgas, avisos: sequencia.avisos ?? [] };
-  }
-
-  const posicao = ((diferencaEmSemanas(sequencia.inicio, alvo) % tamanho) + tamanho) % tamanho;
   for (const pessoa of pessoas) {
-    const linha = sequencia.folgas?.[pessoa.id];
-    const dia = linha?.[posicao];
-    folgas[pessoa.id] = typeof dia === "string" && isDiaUtil(dia) ? dia : null;
+    const linha = (sequencia.folgas?.[pessoa.id] ?? []).filter((dia): dia is DiaUtil => typeof dia === "string" && isDiaUtil(dia));
+    if (linha.length === 0) {
+      folgas[pessoa.id] = null;
+      continue;
+    }
+    const posicao = ((diff % linha.length) + linha.length) % linha.length;
+    folgas[pessoa.id] = linha[posicao];
   }
 
   const avisos = Array.isArray(sequencia.avisos) ? sequencia.avisos.filter((aviso) => typeof aviso === "string") : [];
@@ -161,7 +184,7 @@ async function gravarCiclo(
   variante: number,
   fixas: Record<string, DiaUtil>,
 ) {
-  const ciclo = montarCiclo({
+  const ciclo = montarRotinas({
     pessoas,
     diasPrioridade: configuracao.diasPrioridade,
     minimos: configuracao,
@@ -175,6 +198,7 @@ async function gravarCiclo(
     assinatura: assinatura(pessoas, configuracao, fixas),
     variante,
     tamanho: ciclo.tamanho,
+    tamanhoExterno: ciclo.tamanhoExterno,
     folgas: ciclo.folgas,
     avisos: ciclo.avisos,
   };
@@ -226,7 +250,7 @@ function assinatura(pessoas: PessoaEscala[], configuracao: Configuracao, fixas: 
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, dia]) => `${id}:${dia}`)
     .join(",");
-  const base = `${equipe}#${dias}#${configuracao.minimoCaixas}#${configuracao.minimoMotoristas}#${configuracao.minimoAtendentes}`;
+  const base = `${equipe}#${dias}#${configuracao.minimoCaixas}#${configuracao.minimoMotoristas}#${configuracao.minimoAtendentes}#externo`;
   return marcas ? `${base}#${marcas}` : base;
 }
 

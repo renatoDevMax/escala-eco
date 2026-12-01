@@ -18,7 +18,7 @@ export default function EscalaPage({
         <p className="eyebrow">Semana</p>
         <h1>Es<span>cala</span></h1>
         <p className="lede">
-          Todo mundo folga no domingo e mais um dia. A folga útil segue uma sequência fixa: as que sobram se dividem nos dias de prioridade, e o sábado fica com a extra.
+          Todo mundo folga no domingo e mais um dia. Caixas e atendentes seguem a sequência interna. Motoristas folgam à parte, só nos dias de prioridade, e trocam de dia a cada semana.
         </p>
       </header>
 
@@ -66,6 +66,8 @@ async function Grade({ searchParams }: { searchParams: Promise<{ semana?: string
       hojeInicio={hojeInicio}
       passo={sequencia.passo}
       tamanho={sequencia.tamanho}
+      passoExterno={sequencia.passoExterno}
+      tamanhoExterno={sequencia.tamanhoExterno}
       linhas={sequencia.linhas}
     />
   );
