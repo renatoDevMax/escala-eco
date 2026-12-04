@@ -720,6 +720,43 @@ dialog.sheet {
   border-right: 0;
 }
 
+.escala-mes {
+  margin-top: 28px;
+}
+
+.escala-mes .escala-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.escala-grid.escala-grid-mes {
+  width: max-content;
+  min-width: max-content;
+  overflow: clip;
+}
+
+.escala-grid-mes > :nth-child(8) {
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.escala-grid-mes > .escala-dia.is-fim {
+  border-right: 0;
+}
+
+.escala-dia-mes {
+  min-height: 52px;
+  cursor: default;
+}
+
+.escala-grid-mes .escala-celula {
+  cursor: default;
+}
+
+.escala-dia-mes .escala-sigla {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
 .escala-dia,
 .escala-celula {
   margin: 0;
@@ -914,6 +951,18 @@ a.escala-hoje {
 
 .escala-linha.is-externo > .escala-celula.is-folga:hover:not(.is-selected) {
   background: rgba(255, 74, 210, 0.18);
+}
+
+.escala-grid-mes > .escala-canto,
+.escala-grid-mes .escala-nome {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #100e18;
+}
+
+.escala-grid-mes .escala-linha.is-externo > .escala-nome {
+  background: #1c1a28;
 }
 
 .escala-celula.is-bloqueada {

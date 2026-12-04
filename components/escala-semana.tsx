@@ -8,6 +8,7 @@ import { ordenarNaEscala, type Funcao } from "@/lib/colaborador";
 import type { DiaSemana } from "@/lib/configuracao";
 import { DIAS_UTEIS, type DiaUtil } from "@/lib/folgas";
 import { baixarFolgasColaborador, baixarQuadroSemana } from "@/lib/imagem-folgas";
+import { caminhoEscala } from "@/lib/mes";
 import { diferencaEmSemanas, deslocarInicio, type DiaDaSemana } from "@/lib/semana";
 
 const siglas: Record<DiaDaSemana["dia"], string> = {
@@ -34,6 +35,8 @@ export function EscalaSemana({
   passoExterno,
   tamanhoExterno,
   linhas,
+  mes,
+  mesDeHoje,
 }: {
   colaboradores: { id: string; nome: string; funcao: Funcao }[];
   semana: DiaDaSemana[];
@@ -48,6 +51,8 @@ export function EscalaSemana({
   passoExterno: number;
   tamanhoExterno: number;
   linhas: Record<string, DiaUtil[]>;
+  mes: string;
+  mesDeHoje: string;
 }) {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [colaboradorId, setColaboradorId] = useState("");
@@ -65,7 +70,7 @@ export function EscalaSemana({
     <div className="stage escala-board">
       <div className="escala-nav">
         {anterior ? (
-          <Link className="btn btn-ghost" href={hrefDaSemana(anterior, hojeInicio)} scroll={false}>
+          <Link className="btn btn-ghost" href={hrefDaSemana(anterior, hojeInicio, mes, mesDeHoje)} scroll={false}>
             Semana anterior
           </Link>
         ) : (
@@ -77,13 +82,13 @@ export function EscalaSemana({
           {inicio === hojeInicio ? (
             <p className="escala-hoje">Esta semana</p>
           ) : (
-            <Link className="escala-hoje" href="/escala" scroll={false}>
+            <Link className="escala-hoje" href={hrefDaSemana(hojeInicio, hojeInicio, mes, mesDeHoje)} scroll={false}>
               Voltar para esta semana
             </Link>
           )}
         </div>
         {proxima ? (
-          <Link className="btn btn-ghost" href={hrefDaSemana(proxima, hojeInicio)} scroll={false}>
+          <Link className="btn btn-ghost" href={hrefDaSemana(proxima, hojeInicio, mes, mesDeHoje)} scroll={false}>
             Próxima semana
           </Link>
         ) : (
@@ -289,15 +294,12 @@ function rotuloSemana(semana: DiaDaSemana[]) {
   return `${inicio.extenso} a ${fim.extenso}`;
 }
 
-function hrefDaSemana(inicio: string, hojeInicio: string) {
-  return inicio === hojeInicio ? "/escala" : `/escala?semana=${inicio}`;
+function hrefDaSemana(inicio: string, hojeInicio: string, mes: string, mesDeHoje: string) {
+  return caminhoEscala({ semana: inicio, hojeInicio, mes, mesDeHoje });
 }
 
 function textoPrioridade(dias: DiaSemana[]) {
-  const outros = (["Segunda", "Terça", "Quarta", "Quinta", "Sexta"] as const).filter((dia) => dias.includes(dia));
-  const interno = outros.length === 0
-    ? "No interno, cada dia útil tem alguém de folga. A folga que sobra fica no sábado."
-    : `No interno, cada dia útil tem alguém de folga. As que sobram se dividem entre o sábado e ${listaDeDias(outros)}, e o sábado fica com a extra.`;
+  const interno = "No interno, a folga segue terça, segunda, quarta, quinta, sexta e sábado. Depois do sábado, a próxima é na terça.";
   const uteis = DIAS_UTEIS.filter((dia) => dias.includes(dia));
   if (uteis.length === 0) return `${interno} Os motoristas entram na sequência externa quando houver um dia de prioridade de segunda a sábado.`;
   if (uteis.length === 1) {
@@ -305,12 +307,6 @@ function textoPrioridade(dias: DiaSemana[]) {
     return `${interno} Os motoristas folgam ${nome}, fora dessa sequência.`;
   }
   return `${interno} Os motoristas folgam só nos dias de prioridade e trocam de dia a cada semana.`;
-}
-
-function listaDeDias(dias: readonly string[]) {
-  const nomes = dias.map((dia) => dia.toLowerCase());
-  if (nomes.length === 1) return `a ${nomes[0]}`;
-  return `${nomes.slice(0, -1).map((nome) => `a ${nome}`).join(", ")} e a ${nomes[nomes.length - 1]}`;
 }
 
 function textoFolga(

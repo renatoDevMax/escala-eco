@@ -94,6 +94,35 @@ export async function garantirSequencia(input: {
   };
 }
 
+export async function folgasDasSemanas(input: { inicios: string[]; pessoas: PessoaEscala[] }) {
+  const unicos = [...new Set(input.inicios)];
+  const db = await getDb();
+  const sequencia = await db.collection<SequenciaDoc>("sequencia").findOne({ _id: SEQUENCIA_ID });
+  const passadas = unicos.filter((inicio) => !sequencia?.inicio || inicio < sequencia.inicio);
+  const docs = passadas.length
+    ? await db.collection<EscalaDoc>("escalas").find({ _id: { $in: passadas } }).toArray()
+    : [];
+  const salvas = new Map(docs.map((doc) => [String(doc._id), doc]));
+  const porSemana: Record<string, Record<string, DiaUtil | null>> = {};
+
+  for (const inicio of unicos) {
+    if (!sequencia?.inicio || !sequencia.folgas || inicio < sequencia.inicio) {
+      const doc = salvas.get(inicio);
+      porSemana[inicio] = doc ? ler(doc, input.pessoas).folgas : semFolgaUtil(input.pessoas);
+      continue;
+    }
+    porSemana[inicio] = aplicarCiclo(sequencia, inicio, input.pessoas, sequencia.assinatura).folgas;
+  }
+
+  return porSemana;
+}
+
+function semFolgaUtil(pessoas: PessoaEscala[]) {
+  const folgas: Record<string, DiaUtil | null> = {};
+  for (const pessoa of pessoas) folgas[pessoa.id] = null;
+  return folgas;
+}
+
 function passoDa(diff: number, tamanho: number) {
   if (tamanho < 1) return 0;
   return ((diff % tamanho) + tamanho) % tamanho + 1;
@@ -250,7 +279,7 @@ function assinatura(pessoas: PessoaEscala[], configuracao: Configuracao, fixas: 
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, dia]) => `${id}:${dia}`)
     .join(",");
-  const base = `${equipe}#${dias}#${configuracao.minimoCaixas}#${configuracao.minimoMotoristas}#${configuracao.minimoAtendentes}#externo`;
+  const base = `${equipe}#${dias}#${configuracao.minimoCaixas}#${configuracao.minimoMotoristas}#${configuracao.minimoAtendentes}#externo#ordem-terca`;
   return marcas ? `${base}#${marcas}` : base;
 }
 

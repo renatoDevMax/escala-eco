@@ -63,6 +63,15 @@ export function ehSegunda(iso: string) {
   return isoUtc(data) === iso && data.getUTCDay() === 1;
 }
 
+export function inicioDaSemanaIso(iso: string) {
+  return inicioDaSemana(iso);
+}
+
+export function diaDaData(iso: string): DiaSemana {
+  const indice = dataUtc(iso).getUTCDay();
+  return indice === 0 ? "Domingo" : DIAS[indice - 1];
+}
+
 function inicioDaSemana(iso: string) {
   return isoUtc(inicioNaSegunda(dataUtc(iso)));
 }
