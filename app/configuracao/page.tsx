@@ -2,24 +2,27 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ConfiguracaoForm } from "@/components/configuracao-form";
 import { FolgasSemana1 } from "@/components/folgas-semana1";
+import { SenhaConfiguracao } from "@/components/senha-configuracao";
 import { contarPorFuncao, listarColaboradores } from "@/lib/colaboradores";
 import { obterConfiguracao, obterFolgasSemana1 } from "@/lib/configuracoes";
 
 export default function ConfiguracaoPage() {
   return (
-    <section>
-      <header className="page-head">
-        <p className="eyebrow">Escala</p>
-        <h1>Configura<span>ção</span></h1>
-        <p className="lede">
-          Defina os dias de prioridade, o mínimo de cada função e as folgas fixas da primeira semana.
-        </p>
-      </header>
+    <SenhaConfiguracao>
+      <section>
+        <header className="page-head">
+          <p className="eyebrow">Escala</p>
+          <h1>Configura<span>ção</span></h1>
+          <p className="lede">
+            Defina os dias de prioridade, o mínimo de cada função e as folgas fixas da primeira semana.
+          </p>
+        </header>
 
-      <Suspense fallback={<FormularioFallback />}>
-        <Formulario />
-      </Suspense>
-    </section>
+        <Suspense fallback={<FormularioFallback />}>
+          <Formulario />
+        </Suspense>
+      </section>
+    </SenhaConfiguracao>
   );
 }
 

@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { recalcularSequencia } from "@/app/escala/actions";
+import { useState } from "react";
 import { ordenarNaEscala, type Funcao } from "@/lib/colaborador";
 import type { DiaSemana } from "@/lib/configuracao";
 import { DIAS_UTEIS, type DiaUtil } from "@/lib/folgas";
@@ -57,9 +55,6 @@ export function EscalaSemana({
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [colaboradorId, setColaboradorId] = useState("");
   const [erroImagem, setErroImagem] = useState<string | null>(null);
-  const [erroRecalculo, setErroRecalculo] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const router = useRouter();
   const dia = semana.find((item) => item.iso === selecionado) ?? null;
   const equipe = ordenarNaEscala(colaboradores);
   const inicioExterno = equipe.findIndex((pessoa) => pessoa.funcao === "Motorista");
@@ -97,34 +92,7 @@ export function EscalaSemana({
       </div>
       <div className="escala-recalc">
         <p className="escala-regra">{textoPrioridade(prioridade)}</p>
-        <button
-          className="btn btn-ghost"
-          type="button"
-          disabled={pending}
-          onClick={() => {
-            setErroRecalculo(null);
-            startTransition(async () => {
-              try {
-                const resultado = await recalcularSequencia();
-                if (!resultado.ok) {
-                  setErroRecalculo(resultado.message);
-                  return;
-                }
-                router.refresh();
-              } catch {
-                setErroRecalculo("Não foi possível recalcular. Tente de novo.");
-              }
-            });
-          }}
-        >
-          {pending ? "Recalculando…" : "Recalcular sequência"}
-        </button>
       </div>
-      {erroRecalculo ? (
-        <p className="form-error" role="alert">
-          {erroRecalculo}
-        </p>
-      ) : null}
       {avisos.length > 0 && (
         <div className="escala-avisos">
           {avisos.map((aviso) => (
